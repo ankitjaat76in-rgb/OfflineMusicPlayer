@@ -29,6 +29,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.FormatListNumbered
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
@@ -96,6 +97,8 @@ fun LibraryScreen(
     onAddToPlaylist: (Song) -> Unit,
     onEditTags: (Song) -> Unit,
     onShowDetails: (Song) -> Unit,
+    onToggleCustomOrder: (() -> Unit)? = null,
+    onEditOrderNumber: ((Song) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val extraColors = LocalSonoraColors.current
@@ -240,6 +243,17 @@ fun LibraryScreen(
                     }
                 }
 
+                if (onToggleCustomOrder != null) {
+                    val isCustomActive = currentSortOption == SortOption.CUSTOM_ORDER
+                    IconButton(onClick = onToggleCustomOrder) {
+                        Icon(
+                            imageVector = Icons.Rounded.FormatListNumbered,
+                            contentDescription = "Custom Order",
+                            tint = if (isCustomActive) extraColors.accent else extraColors.textSecondary
+                        )
+                    }
+                }
+
                 Box {
                     IconButton(onClick = { sortMenuExpanded = true }) {
                         Icon(
@@ -322,7 +336,8 @@ fun LibraryScreen(
                                 onAddToQueue = { onAddToQueue(song) },
                                 onAddToPlaylist = { onAddToPlaylist(song) },
                                 onEditTags = { onEditTags(song) },
-                                onShowDetails = { onShowDetails(song) }
+                                onShowDetails = { onShowDetails(song) },
+                                onEditOrderNumber = onEditOrderNumber
                             )
                         }
                     }
@@ -354,7 +369,8 @@ fun LibraryScreen(
                                 onAddToQueue = { onAddToQueue(song) },
                                 onAddToPlaylist = { onAddToPlaylist(song) },
                                 onEditTags = { onEditTags(song) },
-                                onShowDetails = { onShowDetails(song) }
+                                onShowDetails = { onShowDetails(song) },
+                                onEditOrderNumber = onEditOrderNumber
                             )
                         }
                     }

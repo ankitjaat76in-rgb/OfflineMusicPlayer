@@ -24,7 +24,8 @@ data class Song(
     val filePath: String? = null,
     val isFavorite: Boolean = false,
     val playCount: Int = 0,
-    val hasMetadataOverride: Boolean = false
+    val hasMetadataOverride: Boolean = false,
+    val customOrderNumber: Int? = null
 ) {
     val displayArtist: String
         get() = artist.ifBlank { "Unknown Artist" }
@@ -49,6 +50,7 @@ data class Song(
 
 enum class SortOption(val label: String) {
     TITLE_ASC("A-Z"),
+    CUSTOM_ORDER("Custom Order"),
     DATE_ADDED_DESC("Date Added"),
     DURATION_DESC("Duration"),
     MOST_PLAYED("Most Played")

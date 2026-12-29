@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.FormatListNumbered
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
@@ -66,6 +67,7 @@ fun SongRowItem(
     onEditTags: () -> Unit,
     onShowDetails: () -> Unit,
     onRemoveFromPlaylist: (() -> Unit)? = null,
+    onEditOrderNumber: ((Song) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val extraColors = LocalSonoraColors.current
@@ -82,6 +84,31 @@ fun SongRowItem(
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        if (onEditOrderNumber != null) {
+            val orderNum = song.customOrderNumber?.takeIf { it > 0 }
+            Box(
+                modifier = Modifier
+                    .width(30.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(
+                        if (orderNum != null) extraColors.accent.copy(alpha = 0.18f)
+                        else extraColors.elevatedBackground.copy(alpha = 0.55f)
+                    )
+                    .clickable { onEditOrderNumber(song) }
+                    .padding(vertical = 4.dp, horizontal = 2.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = orderNum?.toString() ?: "#",
+                    fontSize = 11.sp,
+                    fontWeight = if (orderNum != null) FontWeight.Bold else FontWeight.Medium,
+                    color = if (orderNum != null) extraColors.accent else extraColors.textSecondary,
+                    maxLines = 1
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+        }
+
         Box(modifier = Modifier.size(50.dp)) {
             AlbumArtwork(
                 contentUri = song.contentUri,

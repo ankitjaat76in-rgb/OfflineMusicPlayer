@@ -91,6 +91,7 @@ fun PlaylistsScreen(
     onAddToPlaylist: (Song) -> Unit,
     onEditTags: (Song) -> Unit,
     onShowDetails: (Song) -> Unit,
+    onEditOrderNumber: ((Song) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val extraColors = LocalSonoraColors.current
@@ -159,7 +160,8 @@ fun PlaylistsScreen(
                                     onAddToQueue = { onAddToQueue(song) },
                                     onAddToPlaylist = { onAddToPlaylist(song) },
                                     onEditTags = { onEditTags(song) },
-                                    onShowDetails = { onShowDetails(song) }
+                                    onShowDetails = { onShowDetails(song) },
+                                    onEditOrderNumber = onEditOrderNumber
                                 )
                             }
                         }
@@ -234,7 +236,8 @@ fun PlaylistsScreen(
                                     onShowDetails = { onShowDetails(song) },
                                     onRemoveFromPlaylist = {
                                         onRemoveSongFromPlaylist(currentSelection.id, song.id)
-                                    }
+                                    },
+                                    onEditOrderNumber = onEditOrderNumber
                                 )
                             }
                         }

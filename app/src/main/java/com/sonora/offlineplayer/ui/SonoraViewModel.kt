@@ -174,7 +174,83 @@ class SonoraViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun setSortOption(option: SortOption) {
-        viewModelScope.launch { prefsRepo.setSortOption(option) }
+        viewModelScope.launch {
+            prefsRepo.setSortOption(option)
+            if (option == SortOption.CUSTOM_ORDER) {
+                applyCustomOrderToQueueInternal()
+            }
+        }
+    }
+
+    fun toggleCustomOrderSort() {
+        val current = userPreferences.value.sortOption
+        if (current == SortOption.CUSTOM_ORDER) {
+            setSortOption(SortOption.TITLE_ASC)
+        } else {
+            setSortOption(SortOption.CUSTOM_ORDER)
+        }
+    }
+
+    fun setSongCustomOrder(songId: Long, newNumber: Int?) {
+        viewModelScope.launch {
+            val updatedMap = repository.setSongCustomOrder(songId, newNumber)
+            val assigned = updatedMap[songId]
+            if (userPreferences.value.sortOption == SortOption.CUSTOM_ORDER) {
+                playbackController.applyCustomOrderToQueue(
+                    customOrderNumbers = updatedMap,
+                    fallbackSongs = allSongs.value
+                )
+            }
+            if (assigned != null) {
+                _snackbarMessages.tryEmit("Track order set to #$assigned")
+            } else {
+                _snackbarMessages.tryEmit("Removed track number")
+            }
+        }
+    }
+
+    fun moveSongCustomOrder(songId: Long, delta: Int) {
+        viewModelScope.launch {
+            val updatedMap = repository.moveSongCustomOrder(songId, delta)
+            if (userPreferences.value.sortOption == SortOption.CUSTOM_ORDER) {
+                playbackController.applyCustomOrderToQueue(
+                    customOrderNumbers = updatedMap,
+                    fallbackSongs = allSongs.value
+                )
+            }
+        }
+    }
+
+    fun applyCustomOrderToQueue() {
+        applyCustomOrderToQueueInternal()
+    }
+
+    fun clearAllCustomOrders() {
+        viewModelScope.launch {
+            repository.clearAllCustomOrders()
+            _snackbarMessages.tryEmit("Cleared all manual track numbers")
+        }
+    }
+
+    private fun applyCustomOrderToQueueInternal() {
+        val orderMap = allSongs.value
+            .mapNotNull { song -> song.customOrderNumber?.takeIf { it > 0 }?.let { song.id to it } }
+            .toMap()
+        if (orderMap.isEmpty()) {
+            _snackbarMessages.tryEmit("No track numbers assigned yet — tap # on a song")
+            return
+        }
+        playbackController.applyCustomOrderToQueue(
+            customOrderNumbers = orderMap,
+            fallbackSongs = allSongs.value
+        ) { _, isShuffleOn ->
+            val msg = if (isShuffleOn) {
+                "Custom order applied (turn off Shuffle to play in sequence)"
+            } else {
+                "Active queue sorted by custom order"
+            }
+            _snackbarMessages.tryEmit(msg)
+        }
     }
 
     fun setOledBlackEnabled(enabled: Boolean) {

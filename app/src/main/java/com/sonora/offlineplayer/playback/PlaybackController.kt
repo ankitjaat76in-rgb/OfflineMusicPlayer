@@ -124,6 +124,66 @@ class PlaybackController(
         }
     }
 
+    /**
+     * Reorders the active playback queue strictly by manual customOrderNumber
+     * (unnumbered songs stay at the end in their original relative order).
+     * Uses moveMediaItem in-place so active playback continues seamlessly.
+     */
+    fun applyCustomOrderToQueue(
+        customOrderNumbers: Map<Long, Int>,
+        fallbackSongs: List<Song> = emptyList(),
+        onApplied: (reorderedCount: Int, isShuffleOn: Boolean) -> Unit = { _, _ -> }
+    ) {
+        withController { controller ->
+            val count = controller.mediaItemCount
+            if (count == 0) {
+                if (fallbackSongs.isNotEmpty()) {
+                    val ordered = fallbackSongs
+                        .filter { (customOrderNumbers[it.id] ?: 0) > 0 }
+                        .sortedBy { customOrderNumbers[it.id] } +
+                        fallbackSongs.filter { (customOrderNumbers[it.id] ?: 0) <= 0 }
+                    controller.setMediaItems(ordered.map { it.toMediaItem() }, 0, 0L)
+                    controller.prepare()
+                    engineHolder.updateSourceLabel("Custom Order")
+                    onApplied(ordered.size, controller.shuffleModeEnabled)
+                } else {
+                    onApplied(0, controller.shuffleModeEnabled)
+                }
+                return@withController
+            }
+
+            // Build target sequence preserving original relative order for unnumbered tracks
+            val indexedItems = (0 until count).map { idx ->
+                val mediaId = controller.getMediaItemAt(idx).mediaId.toLongOrNull()
+                idx to mediaId
+            }
+            val desiredIds = (
+                indexedItems
+                    .filter { (_, id) -> id != null && (customOrderNumbers[id] ?: 0) > 0 }
+                    .sortedBy { (_, id) -> customOrderNumbers[id] ?: Int.MAX_VALUE } +
+                    indexedItems.filter { (_, id) -> id == null || (customOrderNumbers[id] ?: 0) <= 0 }
+                ).map { it.second }
+
+            val workingIds = indexedItems.map { it.second }.toMutableList()
+            for (targetIdx in desiredIds.indices) {
+                val targetId = desiredIds[targetIdx]
+                var currentIdx = -1
+                for (searchIdx in targetIdx until workingIds.size) {
+                    if (workingIds[searchIdx] == targetId) {
+                        currentIdx = searchIdx
+                        break
+                    }
+                }
+                if (currentIdx > targetIdx) {
+                    controller.moveMediaItem(currentIdx, targetIdx)
+                    val moved = workingIds.removeAt(currentIdx)
+                    workingIds.add(targetIdx, moved)
+                }
+            }
+            onApplied(count, controller.shuffleModeEnabled)
+        }
+    }
+
     fun togglePlayPause() {
         withController { controller ->
             if (controller.isPlaying) {

@@ -53,3 +53,10 @@ data class SongMetadataOverrideEntity(
     val customArtist: String,
     val updatedAt: Long = System.currentTimeMillis()
 )
+
+@Entity(tableName = "song_custom_order")
+data class SongCustomOrderEntity(
+    @PrimaryKey val songId: Long,
+    val orderNumber: Int,
+    val updatedAt: Long = System.currentTimeMillis()
+)

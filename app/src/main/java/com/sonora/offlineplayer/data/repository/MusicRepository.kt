@@ -15,6 +15,7 @@ import com.sonora.offlineplayer.core.model.Song
 import com.sonora.offlineplayer.core.preferences.UserPreferencesRepository
 import com.sonora.offlineplayer.data.local.db.FavoriteEntity
 import com.sonora.offlineplayer.data.local.db.PlaylistEntity
+import com.sonora.offlineplayer.data.local.db.SongCustomOrderEntity
 import com.sonora.offlineplayer.data.local.db.SongMetadataOverrideEntity
 import com.sonora.offlineplayer.data.local.db.SonoraDao
 import com.sonora.offlineplayer.data.local.scanner.MediaStoreAudioScanner
@@ -44,17 +45,19 @@ class MusicRepository(
 
     /**
      * Reactive list of all scanned songs enriched with local favorites, play counts,
-     * and edited Title/Artist tag overrides.
+     * edited Title/Artist tag overrides, and manual track order numbers.
      */
     val songsFlow: Flow<List<Song>> = combine(
         _rawSongs,
         dao.observeFavoriteSongIds(),
         dao.observeAllStats(),
-        dao.observeAllMetadataOverrides()
-    ) { rawSongs, favoriteIds, stats, overrides ->
+        dao.observeAllMetadataOverrides(),
+        dao.observeAllCustomOrders()
+    ) { rawSongs, favoriteIds, stats, overrides, customOrders ->
         val favSet = favoriteIds.toHashSet()
         val statsMap = stats.associateBy { it.songId }
         val overrideMap = overrides.associateBy { it.songId }
+        val orderMap = customOrders.associate { it.songId to it.orderNumber }
 
         rawSongs.map { song ->
             val stat = statsMap[song.id]
@@ -64,7 +67,8 @@ class MusicRepository(
                 artist = override?.customArtist?.ifBlank { song.artist } ?: song.artist,
                 isFavorite = song.id in favSet,
                 playCount = stat?.playCount ?: 0,
-                hasMetadataOverride = override != null
+                hasMetadataOverride = override != null,
+                customOrderNumber = orderMap[song.id]?.takeIf { it > 0 }
             )
         }
     }
@@ -139,6 +143,36 @@ class MusicRepository(
 
     suspend fun incrementPlayCount(songId: Long) {
         dao.incrementPlayCount(songId)
+    }
+
+    /**
+     * Persists a song's manual track number (swap/rebalance handled atomically via Room transaction).
+     */
+    suspend fun setSongCustomOrder(songId: Long, orderNumber: Int?): Map<Long, Int> = withContext(Dispatchers.IO) {
+        val currentMap = dao.getAllCustomOrders().associate { it.songId to it.orderNumber }
+        val updatedMap = LibraryOrganizer.computeUpdatedOrderMap(currentMap, songId, orderNumber)
+        val entities = updatedMap.entries.map { (id, num) ->
+            SongCustomOrderEntity(songId = id, orderNumber = num)
+        }
+        dao.replaceAllCustomOrders(entities)
+        updatedMap
+    }
+
+    /**
+     * Moves a song up (delta = -1) or down (delta = +1) in the manual numbered sequence.
+     */
+    suspend fun moveSongCustomOrder(songId: Long, delta: Int): Map<Long, Int> = withContext(Dispatchers.IO) {
+        val currentMap = dao.getAllCustomOrders().associate { it.songId to it.orderNumber }
+        val updatedMap = LibraryOrganizer.computeMoveOrderMap(currentMap, songId, delta)
+        val entities = updatedMap.entries.map { (id, num) ->
+            SongCustomOrderEntity(songId = id, orderNumber = num)
+        }
+        dao.replaceAllCustomOrders(entities)
+        updatedMap
+    }
+
+    suspend fun clearAllCustomOrders() = withContext(Dispatchers.IO) {
+        dao.clearAllCustomOrders()
     }
 
     suspend fun createPlaylist(name: String): Long {

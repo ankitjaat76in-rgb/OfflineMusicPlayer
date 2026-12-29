@@ -53,6 +53,27 @@ interface SonoraDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertMetadataOverride(entity: SongMetadataOverrideEntity)
 
+    // ===== Manual Track Order =====
+    @Query("SELECT * FROM song_custom_order ORDER BY orderNumber ASC")
+    fun observeAllCustomOrders(): Flow<List<SongCustomOrderEntity>>
+
+    @Query("SELECT * FROM song_custom_order ORDER BY orderNumber ASC")
+    suspend fun getAllCustomOrders(): List<SongCustomOrderEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertCustomOrders(entities: List<SongCustomOrderEntity>)
+
+    @Query("DELETE FROM song_custom_order")
+    suspend fun clearAllCustomOrders()
+
+    @Transaction
+    suspend fun replaceAllCustomOrders(entities: List<SongCustomOrderEntity>) {
+        clearAllCustomOrders()
+        if (entities.isNotEmpty()) {
+            upsertCustomOrders(entities)
+        }
+    }
+
     // ===== Playlists =====
     @Query("SELECT * FROM playlists ORDER BY updatedAt DESC")
     fun observePlaylists(): Flow<List<PlaylistEntity>>

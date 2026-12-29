@@ -97,4 +97,64 @@ class LibraryGroupingAndSortTest {
         assertEquals(listOf(3L), LibraryOrganizer.searchSongs(sampleSongs, "aria midnight").map { it.id })
         assertEquals(emptyList<Long>(), LibraryOrganizer.searchSongs(sampleSongs, "   ").map { it.id })
     }
+
+    @Test
+    fun customOrderPlacesNumberedTracksFirstAndKeepsUnnumberedOrder() {
+        val numbered = listOf(
+            sampleSongs[0].copy(customOrderNumber = null),
+            sampleSongs[1].copy(customOrderNumber = 2),
+            sampleSongs[2].copy(customOrderNumber = 1)
+        )
+        val extraUnnumbered = sampleSongs[0].copy(id = 4L, title = "Breeze", customOrderNumber = null)
+        val combined = numbered + extraUnnumbered
+
+        val sorted = LibraryOrganizer.sortSongs(combined, SortOption.CUSTOM_ORDER)
+        assertEquals(listOf(3L, 2L, 1L, 4L), sorted.map { it.id })
+    }
+
+    @Test
+    fun updateOrderHandlesInsertSwapClampAndClearWithoutGaps() {
+        // Insert into empty
+        var map = LibraryOrganizer.computeUpdatedOrderMap(emptyMap(), songId = 10L, newNumber = 1)
+        assertEquals(mapOf(10L to 1), map)
+
+        // Append second & third
+        map = LibraryOrganizer.computeUpdatedOrderMap(map, songId = 20L, newNumber = 2)
+        map = LibraryOrganizer.computeUpdatedOrderMap(map, songId = 30L, newNumber = 3)
+        assertEquals(mapOf(10L to 1, 20L to 2, 30L to 3), map)
+
+        // Duplicate number between two numbered tracks swaps cleanly
+        map = LibraryOrganizer.computeUpdatedOrderMap(map, songId = 10L, newNumber = 3)
+        assertEquals(mapOf(30L to 1, 20L to 2, 10L to 3), map)
+
+        // Unnumbered track taking position 1 shifts others cleanly with no gaps
+        map = LibraryOrganizer.computeUpdatedOrderMap(map, songId = 40L, newNumber = 1)
+        assertEquals(mapOf(40L to 1, 30L to 2, 20L to 3, 10L to 4), map)
+
+        // Out-of-range high number clamps cleanly with no broken gaps
+        map = LibraryOrganizer.computeUpdatedOrderMap(map, songId = 40L, newNumber = 99)
+        assertEquals(mapOf(30L to 1, 20L to 2, 10L to 3, 40L to 4), map)
+
+        // Clearing removes song and rebalances 1..N
+        map = LibraryOrganizer.computeUpdatedOrderMap(map, songId = 20L, newNumber = null)
+        assertEquals(mapOf(30L to 1, 10L to 2, 40L to 3), map)
+    }
+
+    @Test
+    fun moveOrderSwapsAdjacentAndAppendsUnnumbered() {
+        val initial = mapOf(1L to 1, 2L to 2, 3L to 3)
+        val movedUp = LibraryOrganizer.computeMoveOrderMap(initial, songId = 2L, delta = -1)
+        assertEquals(mapOf(2L to 1, 1L to 2, 3L to 3), movedUp)
+
+        val movedDown = LibraryOrganizer.computeMoveOrderMap(movedUp, songId = 1L, delta = 1)
+        assertEquals(mapOf(2L to 1, 3L to 2, 1L to 3), movedDown)
+
+        // Unnumbered joins at the end
+        val appended = LibraryOrganizer.computeMoveOrderMap(movedDown, songId = 99L, delta = -1)
+        assertEquals(mapOf(2L to 1, 3L to 2, 1L to 3, 99L to 4), appended)
+
+        // Out of bounds stays clamped
+        val topClamped = LibraryOrganizer.computeMoveOrderMap(appended, songId = 2L, delta = -1)
+        assertEquals(appended, topClamped)
+    }
 }

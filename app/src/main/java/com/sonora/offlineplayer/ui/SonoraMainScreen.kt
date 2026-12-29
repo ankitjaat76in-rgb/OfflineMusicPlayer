@@ -50,6 +50,7 @@ import com.sonora.offlineplayer.ui.components.QueueBottomSheet
 import com.sonora.offlineplayer.ui.components.SleepTimerDialog
 import com.sonora.offlineplayer.ui.components.SongDetailsDialog
 import com.sonora.offlineplayer.ui.components.SpeedAndLoopDialog
+import com.sonora.offlineplayer.ui.components.TrackOrderDialog
 import com.sonora.offlineplayer.ui.screens.LibraryScreen
 import com.sonora.offlineplayer.ui.screens.PlaylistsScreen
 import com.sonora.offlineplayer.ui.screens.SearchScreen
@@ -99,6 +100,7 @@ fun SonoraMainScreen(
     var addToPlaylistSong by remember { mutableStateOf<Song?>(null) }
     var editTagsSong by remember { mutableStateOf<Song?>(null) }
     var detailsSong by remember { mutableStateOf<Song?>(null) }
+    var orderEditSong by remember { mutableStateOf<Song?>(null) }
 
     LaunchedEffect(openNowPlayingTrigger, playbackState.currentSong) {
         if (openNowPlayingTrigger && playbackState.currentSong != null) {
@@ -202,7 +204,9 @@ fun SonoraMainScreen(
                             onAddToQueue = viewModel::addToQueue,
                             onAddToPlaylist = { addToPlaylistSong = it },
                             onEditTags = { editTagsSong = it },
-                            onShowDetails = { detailsSong = it }
+                            onShowDetails = { detailsSong = it },
+                            onToggleCustomOrder = viewModel::toggleCustomOrderSort,
+                            onEditOrderNumber = { orderEditSong = it }
                         )
                     }
 
@@ -227,7 +231,8 @@ fun SonoraMainScreen(
                             onAddToQueue = viewModel::addToQueue,
                             onAddToPlaylist = { addToPlaylistSong = it },
                             onEditTags = { editTagsSong = it },
-                            onShowDetails = { detailsSong = it }
+                            onShowDetails = { detailsSong = it },
+                            onEditOrderNumber = { orderEditSong = it }
                         )
                     }
 
@@ -246,7 +251,8 @@ fun SonoraMainScreen(
                             onAddToQueue = viewModel::addToQueue,
                             onAddToPlaylist = { addToPlaylistSong = it },
                             onEditTags = { editTagsSong = it },
-                            onShowDetails = { detailsSong = it }
+                            onShowDetails = { detailsSong = it },
+                            onEditOrderNumber = { orderEditSong = it }
                         )
                     }
 
@@ -311,7 +317,8 @@ fun SonoraMainScreen(
             onJumpToIndex = controller::jumpToQueueIndex,
             onMoveItem = controller::moveQueueItem,
             onRemoveItem = controller::removeQueueItem,
-            onClearUpcoming = controller::clearUpcomingQueue
+            onClearUpcoming = controller::clearUpcomingQueue,
+            onApplyCustomOrder = viewModel::applyCustomOrderToQueue
         )
     }
 
@@ -367,6 +374,18 @@ fun SonoraMainScreen(
         SongDetailsDialog(
             song = targetSong,
             onDismiss = { detailsSong = null }
+        )
+    }
+
+    orderEditSong?.let { targetSong ->
+        val nextSuggested = (allSongs.mapNotNull { it.customOrderNumber }.maxOrNull() ?: 0) + 1
+        TrackOrderDialog(
+            song = targetSong,
+            nextSuggestedNumber = nextSuggested,
+            onSaveOrder = { newNumber -> viewModel.setSongCustomOrder(targetSong.id, newNumber) },
+            onMoveUp = { viewModel.moveSongCustomOrder(targetSong.id, -1) },
+            onMoveDown = { viewModel.moveSongCustomOrder(targetSong.id, +1) },
+            onDismiss = { orderEditSong = null }
         )
     }
 }

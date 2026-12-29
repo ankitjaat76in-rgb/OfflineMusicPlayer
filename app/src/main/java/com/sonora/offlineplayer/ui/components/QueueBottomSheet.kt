@@ -61,10 +61,12 @@ fun QueueBottomSheet(
     onJumpToIndex: (Int) -> Unit,
     onMoveItem: (Int, Int) -> Unit,
     onRemoveItem: (Int) -> Unit,
-    onClearUpcoming: () -> Unit
+    onClearUpcoming: () -> Unit,
+    onApplyCustomOrder: (() -> Unit)? = null
 ) {
     val extraColors = LocalSonoraColors.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val hasCustomOrderedTracks = remember(queue) { queue.any { (it.customOrderNumber ?: 0) > 0 } }
 
     var draggedIndex by remember { mutableIntStateOf(-1) }
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
@@ -89,7 +91,7 @@ fun QueueBottomSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Up Next Queue",
                         style = MaterialTheme.typography.titleLarge
@@ -100,9 +102,16 @@ fun QueueBottomSheet(
                         color = extraColors.textSecondary
                     )
                 }
-                if (queue.size > currentIndex + 1 && currentIndex >= 0) {
-                    TextButton(onClick = onClearUpcoming) {
-                        Text("Clear Up Next", color = extraColors.accent)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (onApplyCustomOrder != null && hasCustomOrderedTracks) {
+                        TextButton(onClick = onApplyCustomOrder) {
+                            Text("Apply Order", color = extraColors.accent)
+                        }
+                    }
+                    if (queue.size > currentIndex + 1 && currentIndex >= 0) {
+                        TextButton(onClick = onClearUpcoming) {
+                            Text("Clear", color = extraColors.accent)
+                        }
                     }
                 }
             }
@@ -226,7 +235,13 @@ fun QueueBottomSheet(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "${song.displayArtist} • ${formatDuration(song.durationMs)}",
+                                    text = buildString {
+                                        val num = song.customOrderNumber?.takeIf { it > 0 }
+                                        if (num != null) append("#$num • ")
+                                        append(song.displayArtist)
+                                        append(" • ")
+                                        append(formatDuration(song.durationMs))
+                                    },
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = extraColors.textSecondary,
                                     maxLines = 1,
